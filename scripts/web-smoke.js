@@ -6,10 +6,13 @@
  *
  * Deploys MyNFT to a throwaway Anvil chain, then asserts that the reader returns the real
  * on-chain values, that reverts are reported instead of thrown, and that a fresh token is
- * visible after a mint. Exits non-zero on the first failed expectation.
+ * visible after a mint. Also boots server.js and asserts it serves the console with the right
+ * content types, security headers, /healthz and no path traversal. Exits non-zero on the first
+ * failed expectation.
  */
 
 const { spawn, execFileSync } = require('node:child_process');
+const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -65,6 +68,77 @@ function deployedAddress() {
   const created = run.transactions.find((tx) => tx.contractAddress);
   if (!created) throw new Error('no contract creation in broadcast log');
   return created.contractAddress;
+}
+
+function request(port, rawPath) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: rawPath, method: 'GET' }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function waitForServer(port, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await request(port, '/healthz');
+      if (res.status === 200) return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('static server did not start');
+}
+
+/** Verifies the exact server that runs in the deployed container. */
+async function checkStaticServer() {
+  const port = 3399;
+  const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: 'ignore'
+  });
+  server.on('error', (error) => console.error(`could not start server.js: ${error.message}`));
+  const stopServer = () => { try { server.kill('SIGKILL'); } catch { /* already gone */ } };
+
+  try {
+    await waitForServer(port);
+    console.log(`static server up on http://127.0.0.1:${port}`);
+
+    const page = await request(port, '/');
+    check('server / status', page.status, 200);
+    check('server / content-type', page.headers['content-type'], 'text/html; charset=utf-8');
+    check('server / serves console', page.body.includes('MyNFT Console'), true);
+    check('server / loads reader', page.body.includes('abi.js'), true);
+    check('server / nosniff', page.headers['x-content-type-options'], 'nosniff');
+    check('server / csp keeps rpc open',
+      String(page.headers['content-security-policy']).includes('connect-src *'), true);
+
+    const css = await request(port, '/styles.css');
+    check('server /styles.css', `${css.status} ${css.headers['content-type']}`,
+      '200 text/css; charset=utf-8');
+
+    const js = await request(port, '/abi.js');
+    check('server /abi.js', `${js.status} ${js.headers['content-type']}`,
+      '200 text/javascript; charset=utf-8');
+
+    const health = await request(port, '/healthz');
+    check('server /healthz', health.body.trim(), '{"status":"ok"}');
+
+    const traversal = await request(port, '/..%2Fserver.js');
+    check('server blocks traversal', traversal.status, 403);
+
+    const missing = await request(port, '/missing.css');
+    check('server 404 for missing asset', missing.status, 404);
+  } finally {
+    stopServer();
+  }
 }
 
 (async () => {
@@ -125,6 +199,8 @@ function deployedAddress() {
 
     const cost = await abi.readCost(RPC, address, 4);
     check('totalCost(4)', cost.value, '40000000000000000');
+
+    await checkStaticServer();
 
     console.log(failures.length ? `\n${failures.length} check(s) failed` : '\nall reader checks passed');
   } finally {
