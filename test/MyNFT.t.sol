@@ -33,7 +33,7 @@ contract BadReceiver {
         nft.mint{value: msg.value}(quantity);
     }
 
-    fallback() external payable {
+    fallback() external {
         revert();
     }
 }
