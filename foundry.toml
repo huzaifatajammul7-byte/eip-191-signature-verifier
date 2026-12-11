@@ -1,0 +1,11 @@
+[profile.default]
+src = "src"
+out = "out"
+lib_paths = ["lib"]
+solc = "0.8.20"
+
+[rpc_endpoints]
+mainnet = "${ETH_RPC_URL}"
+
+[fuzz]
+runs = 256
