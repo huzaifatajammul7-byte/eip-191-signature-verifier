@@ -1,0 +1,68 @@
+## Foundry configuration — https://book.getfoundry.sh/reference/config/overview
+##
+## Layout: src/ contracts, test/ tests, script/ deployment scripts, lib/ dependencies.
+
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+
+# Compiler
+solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+
+# Keep the build strict so nothing slips through
+auto_detect_solc = false
+deny_warnings = false
+revert_strings = "debug" # debug => custom errors + require strings surfaced in traces
+bytecode_hash = "ipfs"
+cbor_metadata = true
+
+# Deterministic addresses for `forge create` / `forge script` (CREATE2 factory)
+sender = "0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38"
+tx_origin = "0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38"
+
+# Tests
+gas_reports = ["MyNFT"]
+
+[profile.default.fuzz]
+runs = 256
+seed = "0x1234"
+max_test_rejects = 200_000
+
+[profile.default.invariant]
+runs = 64
+depth = 32
+fail_on_revert = false
+
+# Heavier settings for CI: `FOUNDRY_PROFILE=ci forge test`
+[profile.ci.fuzz]
+runs = 2_000
+
+[profile.ci.invariant]
+runs = 256
+depth = 64
+
+# Gas / size reporting for `forge build --sizes`
+[profile.default.optimizer_details]
+yul = true
+
+[rpc_endpoints]
+local = "http://127.0.0.1:8545"
+sepolia = "${SEPOLIA_RPC_URL}"
+
+[etherscan]
+sepolia = { key = "${ETHERSCAN_API_KEY}", chain = "sepolia", url = "https://api-sepolia.etherscan.io/api" }
+
+[fmt]
+line_length = 120
+tab_width = 4
+bracket_spacing = false
+int_types = "long"
+quote_style = "double"
+number_underscore = "thousands"
