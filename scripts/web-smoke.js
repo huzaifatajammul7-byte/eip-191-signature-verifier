@@ -32,9 +32,10 @@ function check(label, actual, expected) {
 }
 
 function env() {
+  const foundryPath = fs.existsSync(FOUNDRY_BIN) ? `${FOUNDRY_BIN}${path.delimiter}${process.env.PATH}` : process.env.PATH;
   return {
     ...process.env,
-    PATH: `${process.env.PATH}:${FOUNDRY_BIN}`,
+    PATH: foundryPath,
     PRIVATE_KEY: ANVIL_KEY,
     MAX_SUPPLY: '100',
     MINT_PRICE_WEI: '10000000000000000',
@@ -42,6 +43,8 @@ function env() {
     OPEN_SALE: 'true'
   };
 }
+
+const CHILD_ENV = env();
 
 async function waitForRpc(timeoutMs = 20000) {
   const deadline = Date.now() + timeoutMs;
@@ -65,7 +68,11 @@ function deployedAddress() {
 }
 
 (async () => {
-  const anvil = spawn('anvil', ['--port', String(PORT), '--silent'], { stdio: 'ignore' });
+  const anvil = spawn('anvil', ['--port', String(PORT), '--silent'], { stdio: 'ignore', env: CHILD_ENV });
+  anvil.on('error', (error) => {
+    console.error(`could not start anvil (${error.message}). Install Foundry: curl -L https://foundry.paradigm.xyz | bash && foundryup`);
+    process.exit(1);
+  });
   const stop = () => { try { anvil.kill('SIGKILL'); } catch { /* already gone */ } };
   process.on('exit', stop);
 
@@ -75,7 +82,7 @@ function deployedAddress() {
 
     execFileSync('make', ['-s', 'deploy-local', `RPC_URL=${RPC}`], {
       cwd: ROOT,
-      env: env(),
+      env: CHILD_ENV,
       stdio: 'pipe'
     });
 
@@ -105,7 +112,7 @@ function deployedAddress() {
     check('non-contract address reports an error', badTarget.fields.name.ok === false, true);
 
     execFileSync('cast', ['send', address, 'mint(uint256)', '1', '--value', '0.01ether',
-      '--private-key', ANVIL_KEY, '--rpc-url', RPC], { env: env(), stdio: 'pipe' });
+      '--private-key', ANVIL_KEY, '--rpc-url', RPC], { env: CHILD_ENV, stdio: 'pipe' });
 
     const after = await abi.load(RPC, address);
     check('totalMinted after mint', after.fields.totalMinted.value, '1');
