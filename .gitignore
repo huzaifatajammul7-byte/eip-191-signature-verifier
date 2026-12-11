@@ -1,0 +1,23 @@
+# Foundry build artifacts
+out/
+cache/
+broadcast/
+
+# Foundry / Forge dependencies are vendored in lib/ on purpose (no submodules) — keep them tracked.
+# Uncomment the next line only if you switch to `forge install` submodules.
+# lib/
+
+# Environment / secrets — never commit real values
+.env
+.env.*
+!.env.example
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Coverage output
+lcov.info
+coverage/
