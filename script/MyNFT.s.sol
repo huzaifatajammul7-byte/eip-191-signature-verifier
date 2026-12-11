@@ -12,6 +12,9 @@ import {MyNFT} from "../src/MyNFT.sol";
  *         so copying `.env.example` to `.env` and leaving a line blank still works.
  */
 abstract contract EnvConfig is Script {
+    /// @dev Foundry's placeholder sender, used when neither a key nor a wallet is supplied.
+    address internal constant FOUNDRY_DEFAULT_SENDER = 0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38;
+
     function _envString(string memory key, string memory fallbackValue) internal view returns (string memory) {
         string memory raw = vm.envOr(key, string(""));
         return bytes(raw).length == 0 ? fallbackValue : raw;
@@ -46,11 +49,17 @@ abstract contract EnvConfig is Script {
             deployer = vm.addr(deployerKey);
             vm.startBroadcast(deployerKey);
         } else {
-            // With `--account/--ledger` forge sets the script sender to the wallet address.
+            // With `--account/--ledger/--private-key` forge sets the script sender to that wallet.
             deployer = msg.sender;
+            if (deployer == FOUNDRY_DEFAULT_SENDER) {
+                revert DeployerKeyMissing();
+            }
             vm.startBroadcast();
         }
     }
+
+    /// @dev Raised instead of letting forge fail with its vague default-sender warning.
+    error DeployerKeyMissing();
 }
 
 /**

@@ -16,6 +16,11 @@ endif
 FORGE ?= forge
 RPC_URL ?= http://127.0.0.1:8545
 
+# Anvil account #0 — a PUBLIC test key that anvil prints on startup. It only holds funds on
+# your local chain and is worthless on any real network. Override it for a custom chain:
+#   make deploy-local ANVIL_KEY=0x<your-local-key>
+ANVIL_KEY ?= 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+
 .PHONY: help build test test-v test-fuzz gas clean deploy-local deploy-sepolia verify
 
 help:
@@ -44,7 +49,7 @@ gas:
 	$(FORGE) test --gas-report
 
 deploy-local:
-	$(FORGE) script script/MyNFT.s.sol:MyNFTDeploy --rpc-url $(RPC_URL) --broadcast
+	PRIVATE_KEY=$(ANVIL_KEY) $(FORGE) script script/MyNFT.s.sol:MyNFTDeploy --rpc-url $(RPC_URL) --broadcast -vv
 
 deploy-sepolia:
 	$(FORGE) script script/MyNFT.s.sol:MyNFTDeploy --rpc-url $(SEPOLIA_RPC_URL) --broadcast --verify -vvvv
