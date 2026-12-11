@@ -101,6 +101,11 @@ contract MyNFT is ERC721, IERC4906, Ownable, ReentrancyGuard {
     /// @notice Absolute upper bound for the constructor's `maxSupply_` argument.
     uint256 public constant HARD_CAP = 20_000;
 
+    /// @dev ERC-4906 (Metadata Update Extension) interface id.
+    ///      It cannot be derived with `type(IERC4906).interfaceId` because that interface declares
+    ///      events only, so the id published by the standard is used directly.
+    bytes4 private constant INTERFACE_ID_ERC4906 = 0x49064906;
+
     /// @notice Maximum number of tokens that can ever exist. Immutable, set at deploy time.
     uint256 public immutable maxSupply;
 
@@ -358,7 +363,7 @@ contract MyNFT is ERC721, IERC4906, Ownable, ReentrancyGuard {
 
     /// @notice ERC-165 interface support, including `IERC721Metadata` and `IERC4906`.
     function supportsInterface(bytes4 interfaceId) public view override(ERC721, IERC165) returns (bool) {
-        return interfaceId == type(IERC4906).interfaceId || super.supportsInterface(interfaceId);
+        return interfaceId == INTERFACE_ID_ERC4906 || super.supportsInterface(interfaceId);
     }
 
     /// @dev Feeds `ERC721.tokenURI` with the configurable shared prefix.
