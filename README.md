@@ -27,7 +27,18 @@ MyNFT/
 ├── script/
 │   └── MyNFT.s.sol            # MyNFTDeploy (Anvil/Sepolia) + MintMyNFT helper
 ├── scripts/
-│   └── local-smoke.sh         # end-to-end Anvil check: deploy → mint → withdraw
+│   ├── local-smoke.sh         # end-to-end Anvil check: deploy → mint → withdraw
+│   └── web-smoke.js           # checks the console's readers against a real Anvil chain
+├── web/                       # optional read-only dashboard (plain HTML/CSS/JS, no build)
+│   ├── index.html             # page + full contract reference
+│   ├── styles.css
+│   ├── abi.js                 # selectors, return-data decoders, JSON-RPC reader
+│   ├── app.js                 # UI wiring
+│   ├── vercel.json            # static hosting headers for Vercel
+│   └── README.md              # Vercel / local instructions for the site
+├── server.js                  # dependency-free static server for the console
+├── package.json               # `npm start` → node server.js (no dependencies)
+├── Dockerfile                 # alpine image for container hosting (non-root, port 3000)
 ├── lib/
 │   ├── forge-std/             # test/script standard library (v1.9.7)
 │   └── openzeppelin-contracts/ # OpenZeppelin contracts (v5.7.0)
@@ -549,3 +560,68 @@ End-to-end check against a real Anvil node (`bash scripts/local-smoke.sh`) confi
 deployment, `name`/`symbol`/`maxSupply`/`mintPrice`/`totalCost` reads, `mint` of 2 tokens for
 0.02 ETH, `tokenURI(1) == "ipfs://bafytest/1"`, `withdraw` leaving a zero balance, `mint`
 reverting while the sale is closed, and `ownerMint` still working while closed.
+
+The console's readers are verified separately by `node scripts/web-smoke.js`, which deploys to a
+throwaway Anvil chain and asserts real on-chain values (`name`, `symbol`, `owner`, `maxSupply`,
+`HARD_CAP`, `mintPrice`, `saleActive`, `totalMinted`, `nextTokenId`, `remainingSupply`,
+`baseURI`, `totalCost`, balance, `ownerOf`, `tokenURI`) plus clean revert reporting for a
+nonexistent token and for a non-contract address.
+
+---
+
+## 11. Web console — `web/`
+
+The contract is the deliverable; `web/` is an optional read-only dashboard for it. It is plain
+HTML/CSS/JS with **no framework, no bundler and no npm dependencies**, so there is nothing to
+build and nothing to keep patched. It talks to an EVM node with raw JSON-RPC `eth_call`
+requests (selectors and decoders are in `web/abi.js`), which means:
+
+- no wallet, no key and no transaction — it can only read;
+- it works against Anvil, Sepolia, mainnet or any other EVM RPC you paste in;
+- the same files run from a static host, a container or `node server.js`.
+
+What the page shows: collection name/symbol, owner, minted vs max supply, remaining supply,
+mint price (ETH + wei), sale status, next token id, `totalCost(3)`, contract balance, base URI,
+a token inspector (`ownerOf` + `tokenURI`) and a mint-cost calculator.
+
+Preview locally:
+
+```bash
+node server.js            # http://127.0.0.1:3000
+```
+
+Point it at a deployment either in the form or with a deep link:
+
+```
+http://127.0.0.1:3000/?rpc=http://127.0.0.1:8545&address=0xYourContract
+```
+
+---
+
+## 12. Deploying the console
+
+### 12.1 Vercel
+
+Vercel hosts the **website**, not the contract (the NFT lives on-chain). The repo is already
+configured for it — `web/vercel.json` supplies the security headers and there is no build step.
+
+Dashboard: **Add New… → Project → Import Git Repository** → pick this repo →
+**Root Directory `web`** → **Framework Preset `Other`** → Build Command *(empty)* →
+Output Directory *(default)* → **Deploy**.
+
+CLI (in your own Vercel account):
+
+```bash
+npm i -g vercel
+vercel login
+cd web && vercel --prod
+```
+
+### 12.2 AppJet hosting
+
+The same site runs in the container image defined by `Dockerfile` (alpine, non-root, port 3000,
+`node server.js`):
+
+```bash
+curl -s https://<your-app-host>/healthz    # {"status":"ok"}
+```
