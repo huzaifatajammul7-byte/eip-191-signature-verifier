@@ -181,8 +181,8 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
      */
     function ownerMint(address to, uint256 quantity)
         external
-        onlyOwner
         nonReentrant
+        onlyOwner
         returns (uint256 firstTokenId)
     {
         if (to == address(0)) revert InvalidRecipient();
@@ -224,8 +224,8 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
      */
     function setTokenURI(uint256 tokenId, string calldata newTokenURI) external onlyOwner {
         _requireOwned(tokenId);
-        _setTokenURI(tokenId, newTokenURI);
         emit TokenURIUpdated(tokenId, newTokenURI);
+        _setTokenURI(tokenId, newTokenURI);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -236,7 +236,7 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
      * @notice Send the whole contract balance to the current owner.
      * @dev `nonReentrant` + interactions-last. Reverts when the balance is zero.
      */
-    function withdraw() external onlyOwner nonReentrant {
+    function withdraw() external nonReentrant onlyOwner {
         _withdrawTo(payable(owner()));
     }
 
@@ -244,7 +244,7 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
      * @notice Send the whole contract balance to an explicit address (e.g. a treasury multisig).
      * @param to Destination of the funds, must not be the zero address.
      */
-    function withdrawTo(address payable to) external onlyOwner nonReentrant {
+    function withdrawTo(address payable to) external nonReentrant onlyOwner {
         if (to == address(0)) revert InvalidRecipient();
         _withdrawTo(to);
     }
@@ -304,8 +304,10 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
 
         for (uint256 i = 0; i < quantity; ++i) {
             uint256 tokenId = _nextTokenId++;
-            _safeMint(to, tokenId);
             emit NFTMinted(to, tokenId, pricePaid);
+            // Safe mint checks contract recipients via `onERC721Received`; the log above is
+            // emitted first so indexers see the token before the receiver callback runs.
+            _safeMint(to, tokenId);
         }
     }
 
