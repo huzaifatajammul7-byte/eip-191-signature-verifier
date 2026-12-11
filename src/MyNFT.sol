@@ -2,7 +2,8 @@
 pragma solidity 0.8.28;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
-import {ERC721URIStorage} from "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
+import {IERC4906} from "@openzeppelin/contracts/interfaces/IERC4906.sol";
+import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
@@ -13,9 +14,9 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
  *
  * Design decisions
  * ----------------
- * - Standard: OpenZeppelin `ERC721` + `ERC721URIStorage` (per-token metadata override on top of a
- *   shared `baseURI`), `Ownable` for access control and `ReentrancyGuard` for every function that
- *   moves ETH or mints.
+ * - Standard: OpenZeppelin `ERC721` with `Ownable` access control and `ReentrancyGuard` on every
+ *   function that moves ETH or mints. Per-token metadata lives in a `mapping` and changes are
+ *   announced with the ERC-4906 `MetadataUpdate` event so marketplaces refresh their cache.
  * - Token IDs are sequential and start at 1. They are never reused because tokens cannot be burned,
  *   which keeps `tokenURI` and off-chain indexing deterministic.
  * - Supply is capped by an immutable `maxSupply` chosen at deploy time, bounded by `HARD_CAP` so an
@@ -28,7 +29,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
  *   before any refund/withdrawal transfer, and every transferring function is `nonReentrant`.
  * - All failures use custom errors (cheap, typed, and easy to decode in traces).
  */
-contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
+contract MyNFT is ERC721, IERC4906, Ownable, ReentrancyGuard {
     /*//////////////////////////////////////////////////////////////
                                  ERRORS
     //////////////////////////////////////////////////////////////*/
@@ -109,6 +110,9 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
 
     /// @dev Shared metadata prefix; `tokenURI` falls back to `_baseTokenURI + tokenId`.
     string private _baseTokenURI;
+
+    /// @dev Per-token metadata URI. When set it fully replaces `_baseTokenURI + tokenId`.
+    mapping(uint256 tokenId => string) private _tokenURIs;
 
     /// @notice Whether the payable public `mint` is open. Owner controlled.
     bool public saleActive;
@@ -214,6 +218,11 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
         if (bytes(newBaseURI).length == 0) revert EmptyBaseURI();
         _baseTokenURI = newBaseURI;
         emit BaseURIUpdated(newBaseURI);
+
+        // ERC-4906: every token whose metadata is derived from the base URI just changed.
+        if (_nextTokenId > 1) {
+            emit BatchMetadataUpdate(1, _nextTokenId - 1);
+        }
     }
 
     /**
@@ -224,8 +233,11 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
      */
     function setTokenURI(uint256 tokenId, string calldata newTokenURI) external onlyOwner {
         _requireOwned(tokenId);
+        _tokenURIs[tokenId] = newTokenURI;
+
         emit TokenURIUpdated(tokenId, newTokenURI);
-        _setTokenURI(tokenId, newTokenURI);
+        // ERC-4906: tells marketplaces and wallets that this token's metadata changed.
+        emit MetadataUpdate(tokenId);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -330,13 +342,21 @@ contract MyNFT is ERC721, ERC721URIStorage, Ownable, ReentrancyGuard {
      * @notice Metadata URI for `tokenId`: the per-token URI when set, otherwise `baseURI + tokenId`.
      * @dev Reverts for non-existent tokens (inherited `_requireOwned` check).
      */
-    function tokenURI(uint256 tokenId) public view override(ERC721, ERC721URIStorage) returns (string memory) {
-        return super.tokenURI(tokenId);
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        _requireOwned(tokenId);
+
+        // An explicit per-token URI always wins over the shared base URI.
+        string memory customURI = _tokenURIs[tokenId];
+        if (bytes(customURI).length > 0) {
+            return customURI;
+        }
+
+        return string.concat(_baseTokenURI, tokenId.toString());
     }
 
     /// @notice ERC-165 interface support, including `IERC721Metadata` and `IERC4906`.
-    function supportsInterface(bytes4 interfaceId) public view override(ERC721, ERC721URIStorage) returns (bool) {
-        return super.supportsInterface(interfaceId);
+    function supportsInterface(bytes4 interfaceId) public view override(ERC721, IERC165) returns (bool) {
+        return interfaceId == type(IERC4906).interfaceId || super.supportsInterface(interfaceId);
     }
 
     /// @dev Feeds `ERC721.tokenURI` with the configurable shared prefix.

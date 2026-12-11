@@ -26,9 +26,15 @@ contract GoodReceiver is ERC721Holder {
 }
 
 /// @dev Contract recipient WITHOUT the receiver hook: `_safeMint` must reject it.
+///      The reverting fallback makes the missing hook fail with empty returndata, which is
+///      exactly the case OpenZeppelin maps to `ERC721InvalidReceiver`.
 contract BadReceiver {
     function buy(MyNFT nft, uint256 quantity) external payable {
         nft.mint{value: msg.value}(quantity);
+    }
+
+    fallback() external payable {
+        revert();
     }
 }
 
@@ -57,9 +63,14 @@ contract ReentrantMinter is IERC721Receiver {
 }
 
 /// @dev Can mint but cannot receive ETH back (no receive/fallback), so refunds fail.
-contract NoReceiveMinter {
+contract NoReceiveMinter is IERC721Receiver {
     function buy(MyNFT nft, uint256 quantity) external payable {
         nft.mint{value: msg.value}(quantity);
+    }
+
+    /// @dev Accepts the token but has no `receive`/`fallback`, so ETH refunds must fail.
+    function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) {
+        return IERC721Receiver.onERC721Received.selector;
     }
 }
 
@@ -800,7 +811,9 @@ contract MyNFTTest is Test {
 
     /// @dev Withdrawals always move the entire balance to the owner.
     function testFuzz_WithdrawEmptiesContract(uint96 rawPrice, uint8 rawQuantity) public {
-        uint256 price = bound(uint256(rawPrice), 0, 2 ether);
+        // A zero price would collect no ETH, and `withdraw` correctly reverts with
+        // `NoFundsToWithdraw` (covered by test_RevertWhen_WithdrawWithNoFunds).
+        uint256 price = bound(uint256(rawPrice), 1, 2 ether);
         uint256 quantity = bound(uint256(rawQuantity), 1, MAX_SUPPLY);
 
         MyNFT fuzzed = new MyNFT(NAME, SYMBOL, price, MAX_SUPPLY, BASE_URI, owner);

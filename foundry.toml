@@ -16,9 +16,9 @@ optimizer = true
 optimizer_runs = 200
 via_ir = false
 
-# Keep the build strict so nothing slips through
+# Pin the compiler: only 0.8.28 builds this project (no silent version drift).
 auto_detect_solc = false
-deny_warnings = false
+# Lint findings stay visible as warnings; `deny = "warnings"` turns them into build errors.
 revert_strings = "debug" # debug => custom errors + require strings surfaced in traces
 bytecode_hash = "ipfs"
 cbor_metadata = true
