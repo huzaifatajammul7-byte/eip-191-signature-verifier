@@ -26,6 +26,8 @@ MyNFT/
 │   └── MyNFT.t.sol            # unit + fuzz + edge-case tests
 ├── script/
 │   └── MyNFT.s.sol            # MyNFTDeploy (Anvil/Sepolia) + MintMyNFT helper
+├── scripts/
+│   └── local-smoke.sh         # end-to-end Anvil check: deploy → mint → withdraw
 ├── lib/
 │   ├── forge-std/             # test/script standard library (v1.9.7)
 │   └── openzeppelin-contracts/ # OpenZeppelin contracts (v5.7.0)
@@ -399,6 +401,17 @@ forge script script/MyNFT.s.sol:MyNFTDeploy \
 The script prints the contract address and the configuration it used. Without `--broadcast`
 it is a dry run (simulation only). Broadcast artifacts land in `broadcast/` (git-ignored).
 
+`make deploy-local` signs with **Anvil account #0**, the public test key that Anvil prints on
+startup (worthless outside your local chain). Override it for a custom chain with
+`make deploy-local ANVIL_KEY=0x<your-local-key>`. Running the raw `forge script` command needs a
+deployer too: either `PRIVATE_KEY=0x...` in `.env` or a CLI wallet (`--private-key`, `--account`).
+
+To check the whole flow in one command — deploy, read metadata, mint, withdraw, and the sale gate:
+
+```bash
+bash scripts/local-smoke.sh
+```
+
 Interact with `cast`:
 
 ```bash
@@ -528,6 +541,11 @@ make clean          # forge clean
 ## 10. Verified state of this repository
 
 ```
-forge build   → Compiler run successful (solc 0.8.28, 3 files)
+forge build   → Compiler run successful (solc 0.8.28)
 forge test    → 72 passed; 0 failed; 0 skipped
 ```
+
+End-to-end check against a real Anvil node (`bash scripts/local-smoke.sh`) confirmed:
+deployment, `name`/`symbol`/`maxSupply`/`mintPrice`/`totalCost` reads, `mint` of 2 tokens for
+0.02 ETH, `tokenURI(1) == "ipfs://bafytest/1"`, `withdraw` leaving a zero balance, `mint`
+reverting while the sale is closed, and `ownerMint` still working while closed.
