@@ -1,0 +1,13 @@
+{
+  "name": "mynft-console",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static read-only console for the MyNFT ERC-721 contract (Foundry project companion site)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "smoke": "node scripts/web-smoke.js"
+  }
+}
