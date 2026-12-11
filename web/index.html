@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MyNFT Console — ERC-721 reference dApp</title>
+<meta name="description" content="Read-only console for the MyNFT ERC-721 contract: live on-chain state, token inspector and full contract reference. Built with Foundry and OpenZeppelin." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236ee7b7'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='bold' text-anchor='middle' fill='%2305121b'%3EN%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">N</div>
+      <div>
+        <h1>MyNFT Console</h1>
+        <p class="lede">Read-only dashboard for the <code>MyNFT</code> ERC-721 contract — Foundry + OpenZeppelin v5.7</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">ERC-721</span>
+      <span class="badge">Solidity 0.8.28</span>
+      <span class="badge">No wallet needed</span>
+    </div>
+  </header>
+
+  <section id="connect-section">
+    <h2><span class="num">01</span> Connect to a deployment</h2>
+    <p class="hint">Point the console at any EVM RPC and a deployed <code>MyNFT</code> address. Everything below is a read-only <code>eth_call</code>; no key, no transaction, no signature.</p>
+    <div class="panel">
+      <form class="connect" id="connect-form">
+        <div class="field">
+          <label for="rpc">RPC URL</label>
+          <input id="rpc" name="rpc" type="url" spellcheck="false" autocomplete="off"
+                 placeholder="https://ethereum-sepolia-rpc.publicnode.com" list="rpc-presets" />
+          <datalist id="rpc-presets">
+            <option value="http://127.0.0.1:8545">Anvil (local)</option>
+            <option value="https://ethereum-sepolia-rpc.publicnode.com">Sepolia public RPC</option>
+            <option value="https://ethereum-rpc.publicnode.com">Ethereum mainnet</option>
+            <option value="https://sepolia.base.org">Base Sepolia</option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="address">Contract address</label>
+          <input id="address" name="address" type="text" spellcheck="false" autocomplete="off"
+                 placeholder="0x…" maxlength="42" />
+        </div>
+        <div class="field">
+          <label for="load-btn">&nbsp;</label>
+          <button type="submit" id="load-btn">Load contract</button>
+        </div>
+      </form>
+      <p class="status" id="status" role="status" aria-live="polite">
+        Deploy locally with <code>make deploy-local</code>, then paste the printed address here.
+      </p>
+    </div>
+  </section>
+
+  <section id="state-section" class="hidden">
+    <h2><span class="num">02</span> Live contract state</h2>
+    <p class="hint" id="state-meta"></p>
+    <div class="grid" id="state-grid"></div>
+  </section>
+
+  <section id="inspect-section" class="hidden">
+    <h2><span class="num">03</span> Inspect</h2>
+    <p class="hint">Read a single token or price a mint, straight from the contract.</p>
+    <div class="row">
+      <div class="panel">
+        <h3>Token inspector</h3>
+        <div class="inline">
+          <input id="token-id" type="number" min="0" step="1" value="1" aria-label="Token ID" />
+          <button type="button" class="ghost" id="token-btn">Read token</button>
+        </div>
+        <div class="out" id="token-out"><span class="lbl">No token read yet.</span></div>
+      </div>
+      <div class="panel">
+        <h3>Mint cost</h3>
+        <div class="inline">
+          <input id="qty" type="number" min="1" step="1" value="1" aria-label="Quantity" />
+          <button type="button" class="ghost" id="cost-btn">Price it</button>
+        </div>
+        <div class="out" id="cost-out"><span class="lbl">No quantity priced yet.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="reference-section">
+    <h2><span class="num">04</span> Contract reference</h2>
+    <p class="hint">Exactly what <code>src/MyNFT.sol</code> exposes. Views are free to call; owner functions require the contract owner's key.</p>
+
+    <div class="panel table-wrap">
+      <table>
+        <thead><tr><th>View / pure</th><th>Returns</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>name()</code> · <code>symbol()</code></td><td>string</td><td>Collection name and ticker from the constructor.</td></tr>
+          <tr><td><code>maxSupply()</code></td><td>uint256</td><td>Immutable mint ceiling chosen at deploy time (hard-capped at 20 000).</td></tr>
+          <tr><td><code>HARD_CAP()</code></td><td>uint256</td><td>Compile-time limit <code>20_000</code> that <code>maxSupply</code> can never exceed.</td></tr>
+          <tr><td><code>mintPrice()</code></td><td>uint256</td><td>Price per token in wei, fixed at deploy time.</td></tr>
+          <tr><td><code>saleActive()</code></td><td>bool</td><td>Public mint switch. Owner minting ignores it.</td></tr>
+          <tr><td><code>totalMinted()</code></td><td>uint256</td><td>Tokens minted so far (public + owner).</td></tr>
+          <tr><td><code>nextTokenId()</code></td><td>uint256</td><td>ID that the next mint will receive (starts at 1).</td></tr>
+          <tr><td><code>remainingSupply()</code></td><td>uint256</td><td><code>maxSupply - totalMinted</code>.</td></tr>
+          <tr><td><code>totalCost(uint256)</code></td><td>uint256</td><td>Exact wei required to mint <code>quantity</code> tokens.</td></tr>
+          <tr><td><code>baseURI()</code></td><td>string</td><td>Prefix used when a token has no override URI.</td></tr>
+          <tr><td><code>tokenURI(uint256)</code></td><td>string</td><td>Per-token override, else <code>baseURI + tokenId</code>. Reverts for nonexistent tokens.</td></tr>
+          <tr><td><code>ownerOf(uint256)</code> · <code>balanceOf(address)</code></td><td>address · uint256</td><td>Standard ERC-721 ownership reads.</td></tr>
+          <tr><td><code>owner()</code></td><td>address</td><td>OpenZeppelin <code>Ownable</code> owner.</td></tr>
+          <tr><td><code>price()</code></td><td>uint256</td><td>Alias of <code>mintPrice()</code> for older integrations.</td></tr>
+          <tr><td><code>supportsInterface(bytes4)</code></td><td>bool</td><td>ERC-165: ERC-721, metadata, enumerable-free, ERC-4906.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel table-wrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>Owner function</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td><code>mint(uint256 quantity)</code> <span class="badge">payable</span></td><td>Public paid mint, <code>nonReentrant</code>, refunds any surplus, emits <code>NFTMinted</code> per token.</td></tr>
+          <tr><td><code>ownerMint(address to, uint256 quantity)</code></td><td>Free mint that works even while the sale is paused; respects <code>maxSupply</code>.</td></tr>
+          <tr><td><code>setSaleActive(bool)</code></td><td>Opens or closes the public mint.</td></tr>
+          <tr><td><code>setBaseURI(string)</code></td><td>Updates the metadata prefix; emits <code>BaseURIUpdated</code> + ERC-4906 <code>BatchMetadataUpdate</code>.</td></tr>
+          <tr><td><code>setTokenURI(uint256, string)</code></td><td>Pins one token's metadata; emits <code>TokenURIUpdated</code> + <code>MetadataUpdate</code>.</td></tr>
+          <tr><td><code>withdraw()</code></td><td>Sends the whole balance to the owner, <code>nonReentrant</code>.</td></tr>
+          <tr><td><code>withdrawTo(address payable)</code></td><td>Sends the whole balance to a chosen address.</td></tr>
+          <tr><td><code>transferOwnership(address)</code> · <code>renounceOwnership()</code></td><td>Standard <code>Ownable</code> handover.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col" style="margin-top:14px">
+      <div class="panel table-wrap">
+        <h3 style="margin-top:0">Custom errors</h3>
+        <table>
+          <tbody>
+            <tr><td><code>MaxSupplyExceeded(maxSupply, minted, requested)</code></td></tr>
+            <tr><td><code>InvalidMaxSupply(maxSupply)</code></td></tr>
+            <tr><td><code>MaxSupplyAboveHardCap(maxSupply, hardCap)</code></td></tr>
+            <tr><td><code>InsufficientPayment(required, sent)</code></td></tr>
+            <tr><td><code>RefundFailed(to, amount)</code></td></tr>
+            <tr><td><code>SaleNotActive()</code></td></tr>
+            <tr><td><code>InvalidQuantity()</code></td></tr>
+            <tr><td><code>InvalidRecipient()</code></td></tr>
+            <tr><td><code>EmptyBaseURI()</code></td></tr>
+            <tr><td><code>NoFundsToWithdraw()</code></td></tr>
+            <tr><td><code>WithdrawFailed(to, amount)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel table-wrap">
+        <h3 style="margin-top:0">Events</h3>
+        <table>
+          <tbody>
+            <tr><td><code>NFTMinted(address indexed to, uint256 indexed tokenId, uint256 pricePaid)</code></td></tr>
+            <tr><td><code>BaseURIUpdated(string newBaseURI)</code></td></tr>
+            <tr><td><code>TokenURIUpdated(uint256 indexed tokenId, string newTokenURI)</code></td></tr>
+            <tr><td><code>SaleStatusUpdated(bool active)</code></td></tr>
+            <tr><td><code>Withdrawn(address indexed to, uint256 amount)</code></td></tr>
+            <tr><td><code>MetadataUpdate(uint256 _tokenId)</code> / <code>BatchMetadataUpdate(uint256, uint256)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="deploy-section">
+    <h2><span class="num">05</span> Run it yourself</h2>
+    <p class="hint">Full instructions live in <code>README.md</code>. Short version (WSL Ubuntu):</p>
+    <div class="panel">
+      <span class="cmd">curl -L https://foundry.paradigm.xyz | bash &amp;&amp; foundryup   # once</span>
+      <span class="cmd">make build &amp;&amp; make test            # 72 tests, solc 0.8.28</span>
+      <span class="cmd">anvil                               # terminal 1 — local chain on :8545</span>
+      <span class="cmd">make deploy-local                   # terminal 2 — deploy + print the address</span>
+      <span class="cmd">bash scripts/local-smoke.sh          # deploy → mint → withdraw end to end</span>
+      <p class="hint" style="margin:12px 0 0">Sepolia: fill <code>.env</code> from <code>.env.example</code> (<code>PRIVATE_KEY</code>, <code>SEPOLIA_RPC_URL</code>, <code>ETHERSCAN_API_KEY</code>), then <code>make deploy-sepolia</code>.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>Static site: plain HTML/CSS/JS, no framework and no build step. Reads the chain with JSON-RPC only — no web3 library, no analytics, no cookies.
+    Deployable as-is on Vercel (root directory <code>web</code>) and on AppJet hosting.</p>
+    <p>Contract source: <a href="https://github.com/huzaifatajammul7-byte/ERC721-NFT-Standard/blob/appjet/src/MyNFT.sol">src/MyNFT.sol</a> ·
+       Tests: <a href="https://github.com/huzaifatajammul7-byte/ERC721-NFT-Standard/blob/appjet/test/MyNFT.t.sol">test/MyNFT.t.sol</a></p>
+  </footer>
+
+</div>
+<script src="abi.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
