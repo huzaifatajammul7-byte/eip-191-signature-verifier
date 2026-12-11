@@ -504,7 +504,10 @@ contract SignatureVerifier {
     }
 
     /// @dev Returns the EIP-712 domain struct for off-chain computation
-    /// @return The domain struct with name, version, chainId, and verifyingContract
+    /// @return name The domain name
+    /// @return version The domain version
+    /// @return chainId The chain ID
+    /// @return verifyingContract The verifying contract address
     function getEIP712Domain() public view returns (
         string memory name,
         string memory version,

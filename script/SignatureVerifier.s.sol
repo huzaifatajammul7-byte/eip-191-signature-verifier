@@ -26,7 +26,12 @@ contract SignatureVerifierDeploy is Script {
 
         // If SEPOLIA_RPC_URL is not set, assume local Anvil/RPC URL from env or default
         if (bytes(rpcUrl).length == 0) {
-            rpcUrl = vm.envOr("RPC_URL", "http://127.0.0.1:8545");
+            // Try to get RPC_URL from environment, fallback to Anvil default
+            try vm.envString("RPC_URL") returns (string memory rpc) {
+                rpcUrl = rpc;
+            } catch {
+                rpcUrl = "http://127.0.0.1:8545";
+            }
         }
 
         // Get the deployer private key from environment or use default Anvil key
@@ -34,8 +39,6 @@ contract SignatureVerifierDeploy is Script {
         uint256 privateKey;
 
         if (deployer != address(0)) {
-            // Derive private key from known address (for demonstration)
-            // In production, use vm.getKey() or proper key management
             privateKey = vm.envUint("PRIVATE_KEY");
         } else {
             // Default Anvil private key (account #0)
@@ -49,36 +52,36 @@ contract SignatureVerifierDeploy is Script {
         // Deploy the SignatureVerifier contract
         SignatureVerifier verifier = new SignatureVerifier();
 
-        // Log deployment details
-        console.log("===========================================");
-        console.log("SignatureVerifier Deployed");
-        console.log("===========================================");
-        console.log("Deployer:", deployer);
-        console.log("Contract Address:", address(verifier));
-        console.log("Chain ID:", block.chainid);
-        console.log("===========================================");
-        console.log("");
-        console.log("Contract Functions:");
-        console.log("  - getSignerSimple(uint256,uint8,bytes32,bytes32) -> address");
-        console.log("  - verifySignerSimple(uint256,uint8,bytes32,bytes32,address) -> bool");
-        console.log("  - getSigner191(uint256,uint8,bytes32,bytes32) -> address");
-        console.log("  - verifySigner191(uint256,uint8,bytes32,bytes32,address) -> bool");
-        console.log("  - getSignerPersonalMessage(bytes32,uint8,bytes32,bytes32) -> address");
-        console.log("  - verifyPersonalMessage(bytes32,uint8,bytes32,bytes32,address) -> bool");
-        console.log("  - getEthSignedMessageHash(bytes32) -> bytes32");
-        console.log("  - getSignerEIP712(uint256,uint8,bytes32,bytes32) -> address");
-        console.log("  - verifySigner712(uint256,uint8,bytes32,bytes32,address) -> bool");
-        console.log("  - getSignerReplayResistant(uint256,uint256,uint256,uint8,bytes32,bytes32) -> address");
-        console.log("  - verifySignerReplayResistant(ReplayResistantMessage,uint8,bytes32,bytes32,address) -> bool");
-        console.log("  - getDomainSeparator() -> bytes32");
-        console.log("  - getEIP712Domain() -> (string,string,uint256,address)");
-        console.log("===========================================");
-        console.log("");
-        console.log("Immutable/Constant Values:");
-        console.log("  i_domain_separator:", verifier.i_domain_separator());
-        console.log("  MESSAGE_TYPEHASH:", verifier.MESSAGE_TYPEHASH());
-        console.log("  REPLAY_RESISTANT_MESSAGE_TYPEHASH:", verifier.REPLAY_RESISTANT_MESSAGE_TYPEHASH());
-        console.log("===========================================");
+        // Log deployment details using console2
+        console2.log("===========================================");
+        console2.log("SignatureVerifier Deployed");
+        console2.log("===========================================");
+        console2.log("Deployer: ", vm.toString(deployer));
+        console2.log("Contract Address: ", vm.toString(address(verifier)));
+        console2.log("Chain ID: ", vm.toString(block.chainid));
+        console2.log("===========================================");
+        console2.log("");
+        console2.log("Contract Functions:");
+        console2.log("  - getSignerSimple(uint256,uint8,bytes32,bytes32) -> address");
+        console2.log("  - verifySignerSimple(uint256,uint8,bytes32,bytes32,address) -> bool");
+        console2.log("  - getSigner191(uint256,uint8,bytes32,bytes32) -> address");
+        console2.log("  - verifySigner191(uint256,uint8,bytes32,bytes32,address) -> bool");
+        console2.log("  - getSignerPersonalMessage(bytes32,uint8,bytes32,bytes32) -> address");
+        console2.log("  - verifyPersonalMessage(bytes32,uint8,bytes32,bytes32,address) -> bool");
+        console2.log("  - getEthSignedMessageHash(bytes32) -> bytes32");
+        console2.log("  - getSignerEIP712(uint256,uint8,bytes32,bytes32) -> address");
+        console2.log("  - verifySigner712(uint256,uint8,bytes32,bytes32,address) -> bool");
+        console2.log("  - getSignerReplayResistant(uint256,uint256,uint256,uint8,bytes32,bytes32) -> address");
+        console2.log("  - verifySignerReplayResistant(ReplayResistantMessage,uint8,bytes32,bytes32,address) -> bool");
+        console2.log("  - getDomainSeparator() -> bytes32");
+        console2.log("  - getEIP712Domain() -> (string,string,uint256,address)");
+        console2.log("===========================================");
+        console2.log("");
+        console2.log("Immutable/Constant Values:");
+        console2.log("  i_domain_separator: ", vm.toString(verifier.i_domain_separator()));
+        console2.log("  MESSAGE_TYPEHASH: ", vm.toString(verifier.MESSAGE_TYPEHASH()));
+        console2.log("  REPLAY_RESISTANT_MESSAGE_TYPEHASH: ", vm.toString(verifier.REPLAY_RESISTANT_MESSAGE_TYPEHASH()));
+        console2.log("===========================================");
 
         vm.stopBroadcast();
     }
